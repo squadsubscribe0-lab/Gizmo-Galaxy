@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- YouTube Playables SDK: must load before any game code (Integration req. 1) -->
+<script src="https://www.youtube.com/game_api/v1"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Gizmo Galaxy - Black Friday Gadget Tycoon</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+html,body{margin:0;height:100%;overflow:hidden;background:#8fd36e;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:#fff;touch-action:none;overscroll-behavior:none}
+#game{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.hidden{display:none!important}
+.ic{width:1.15em;height:1.15em;vertical-align:-0.2em;flex:none}
+.ic.sm{width:1.3em;height:1.3em}
+/* HUD */
+#hud{position:fixed;left:0;right:0;top:0;padding:max(10px,env(safe-area-inset-top)) 10px 0;display:flex;align-items:flex-start;gap:8px;pointer-events:none;z-index:5}
+.pill{display:flex;align-items:center;gap:6px;background:rgba(29,29,36,.78);border-radius:999px;padding:6px 12px 6px 8px;font-weight:900;font-size:clamp(15px,4.2vmin,21px);box-shadow:0 3px 0 rgba(0,0,0,.25);border:2px solid rgba(255,255,255,.12)}
+#cashPill.bump{animation:bump .25s}
+@keyframes bump{50%{transform:scale(1.15)}}
+.left{display:flex;flex-direction:column;gap:6px}
+#centerTop{position:fixed;left:50%;top:max(10px,env(safe-area-inset-top));transform:translateX(-50%);pointer-events:none;z-index:5;display:flex;flex-direction:column;align-items:center}
+#rushPill{background:rgba(29,29,36,.78);border-radius:14px;padding:5px 14px;text-align:center;font-weight:900;box-shadow:0 3px 0 rgba(0,0,0,.25)}
+#rushPill small{display:block;font-size:11px;opacity:.8;letter-spacing:.06em;text-transform:uppercase}
+#rushPill span{font-size:clamp(17px,4.6vmin,24px)}
+#rushPill.warn{background:#e8413c;animation:shake .35s infinite}
+@keyframes shake{25%{transform:translateX(-3px) rotate(-2deg)}75%{transform:translateX(3px) rotate(2deg)}}
+#chaosWrap{width:min(56vw,280px);background:rgba(29,29,36,.8);border-radius:14px;padding:6px 10px 8px;text-align:center;font-weight:900;font-size:12px;letter-spacing:.06em;box-shadow:0 3px 0 rgba(0,0,0,.25)}
+#chaosWrap .bar{height:12px;border-radius:8px;background:#3a3a46;overflow:hidden;margin-top:4px}
+#chaosFill{height:100%;width:0;background:linear-gradient(90deg,#ffcf3a,#ff8a2a,#e8413c);transition:width .2s}
+#chaosWrap.danger{animation:shake .3s infinite;background:rgba(160,20,20,.9)}
+/* side buttons: kept away from the top-right corner where YouTube draws its own controls */
+#side{position:fixed;right:max(8px,env(safe-area-inset-right));top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:10px;z-index:5}
+.sbtn{width:clamp(52px,13vmin,68px);height:clamp(52px,13vmin,68px);border-radius:18px;border:none;background:#3f7fe8;box-shadow:0 4px 0 #2a4fa8;color:#fff;font:900 11px system-ui,Arial,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;cursor:pointer;padding:0}
+.sbtn .ic{width:26px;height:26px}
+.sbtn:active{transform:translateY(3px);box-shadow:0 1px 0 #2a4fa8}
+.sbtn.green{background:#3fbf5a;box-shadow:0 4px 0 #2a8a43}
+.sbtn.gift{background:#ffcf3a;box-shadow:0 4px 0 #c98a10;color:#7a4a00;animation:wob 1.2s infinite}
+.sbtn.pulse{animation:pulse 1s infinite}
+@keyframes pulse{50%{transform:scale(1.12);box-shadow:0 0 0 6px rgba(255,207,58,.7),0 4px 0 #2a4fa8}}
+@keyframes wob{0%,100%{transform:rotate(0)}25%{transform:rotate(-8deg)}75%{transform:rotate(8deg)}}
+#btnSettings{position:fixed;left:max(10px,env(safe-area-inset-left));top:calc(max(10px,env(safe-area-inset-top)) + 96px);width:46px;height:46px;border-radius:14px;background:rgba(29,29,36,.7);box-shadow:none;z-index:5}
+#btnSettings .ic{width:24px;height:24px}
+#skillBtn{position:fixed;right:max(14px,env(safe-area-inset-right));bottom:max(18px,env(safe-area-inset-bottom));width:clamp(76px,20vmin,96px);height:clamp(76px,20vmin,96px);border-radius:50%;border:none;cursor:pointer;z-index:6;color:#fff;font:900 clamp(14px,4vmin,18px) system-ui,Arial,sans-serif;background:conic-gradient(#ffcf3a var(--cd,360deg),#5d6070 0);padding:6px;box-shadow:0 5px 0 rgba(0,0,0,.3)}
+#skillBtn .in{width:100%;height:100%;border-radius:50%;background:#e8413c;display:flex;flex-direction:column;align-items:center;justify-content:center}
+#skillBtn:not(.ready) .in{background:#8a3a3a;opacity:.85}
+#skillBtn.ready{animation:pulse 0.9s infinite}
+#doubleBtn{position:fixed;left:50%;bottom:max(24px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:6}
+#hint{position:fixed;left:50%;bottom:max(84px,calc(env(safe-area-inset-bottom) + 70px));transform:translateX(-50%);background:rgba(29,29,36,.82);padding:8px 16px;border-radius:999px;font-weight:800;font-size:clamp(14px,3.8vmin,18px);white-space:nowrap;pointer-events:none;z-index:5}
+#toasts{position:fixed;left:50%;top:22%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none;z-index:7}
+.toast{background:rgba(29,29,36,.88);padding:8px 16px;border-radius:12px;font-weight:900;animation:toast 1.9s forwards;white-space:nowrap}
+.toast.good{background:#3fbf5a}
+@keyframes toast{0%{opacity:0;transform:translateY(10px) scale(.8)}12%{opacity:1;transform:none}80%{opacity:1}100%{opacity:0;transform:translateY(-14px)}}
+.bigBanner{position:fixed;left:50%;top:38%;transform:translate(-50%,-50%) scale(0);font-weight:1000;font-size:clamp(34px,11vmin,72px);color:#ffcf3a;-webkit-text-stroke:3px #1d1d24;text-shadow:0 6px 0 #1d1d24;pointer-events:none;z-index:8;white-space:nowrap;opacity:0}
+.bigBanner.show{animation:big 1.7s forwards}
+.bigBanner.rush,.bigBanner.riot{color:#ff5a4f}
+.bigBanner.warn{color:#fff}
+@keyframes big{0%{opacity:0;transform:translate(-50%,-50%) scale(2.2) rotate(-8deg)}15%{opacity:1;transform:translate(-50%,-50%) scale(1) rotate(-4deg)}80%{opacity:1;transform:translate(-50%,-50%) scale(1.05) rotate(-4deg)}100%{opacity:0;transform:translate(-50%,-50%) scale(.9) rotate(-4deg)}}
+#flash{position:fixed;inset:0;pointer-events:none;opacity:0;z-index:4}
+#flash.go{animation:flash .5s}
+@keyframes flash{0%{opacity:1}100%{opacity:0}}
+#vignette{position:fixed;inset:0;pointer-events:none;z-index:4;box-shadow:inset 0 0 120px 40px rgba(220,0,0,.0);transition:box-shadow .3s}
+#vignette.on{box-shadow:inset 0 0 120px 40px rgba(220,0,0,.75)}
+/* joystick */
+#joy{position:fixed;width:110px;height:110px;margin:-55px 0 0 -55px;border-radius:50%;background:rgba(255,255,255,.18);border:3px solid rgba(255,255,255,.5);pointer-events:none;opacity:0;z-index:3}
+#joy.on{opacity:1}
+#joyKnob{position:absolute;left:50%;top:50%;width:48px;height:48px;margin:-24px 0 0 -24px;border-radius:50%;background:rgba(255,255,255,.85);box-shadow:0 3px 0 rgba(0,0,0,.2)}
+/* modals */
+#modals{position:fixed;inset:0;pointer-events:none;z-index:10}
+.modalBack{position:absolute;inset:0;background:rgba(10,12,20,.55);display:flex;align-items:center;justify-content:center;pointer-events:auto;animation:fadeIn .15s}
+.modalBack.out{opacity:0;transition:opacity .15s}
+@keyframes fadeIn{from{opacity:0}}
+.modal{width:min(92vw,420px);max-height:88vh;overflow:auto;background:#2b2d3a;border-radius:22px;padding:16px 16px 14px;box-shadow:0 8px 0 rgba(0,0,0,.35);border:3px solid #3f4254;animation:popIn .25s cubic-bezier(.3,1.6,.6,1);text-align:center}
+@keyframes popIn{from{transform:scale(.7)}}
+.modal h2{margin:2px 0 10px;font-size:clamp(22px,6vmin,28px);font-weight:1000;color:#ffcf3a}
+.modal p{margin:6px 0;line-height:1.35;color:#e6e7ee}
+.modal .big{font-size:30px;font-weight:1000;color:#fff}
+.modal .big .ic{width:40px;height:40px}
+.mbtns{display:flex;gap:10px;justify-content:center;margin-top:14px;flex-wrap:wrap}
+.btn{border:none;border-radius:14px;padding:11px 18px;font:900 16px system-ui,Arial,sans-serif;color:#fff;background:#3f7fe8;box-shadow:0 4px 0 #2a4fa8;cursor:pointer;display:inline-flex;align-items:center;gap:6px;justify-content:center}
+.btn:active{transform:translateY(3px);box-shadow:0 1px 0 rgba(0,0,0,.3)}
+.btn:disabled{opacity:.45;cursor:default}
+.btn.ad{background:#e8413c;box-shadow:0 4px 0 #b32a2a}
+.btn.go{background:#3fbf5a;box-shadow:0 4px 0 #2a8a43}
+.btn.plain{background:#5d6070;box-shadow:0 4px 0 #3a3d4a}
+.btn.small{padding:8px 12px;font-size:14px;min-width:92px}
+.btn.buy{background:#3fbf5a;box-shadow:0 4px 0 #2a8a43}
+.btn.buy.star{background:#f5a623;box-shadow:0 4px 0 #b97a10}
+.btn.wide{width:100%;margin-top:10px}
+.btn.toggle{background:#5d6070}
+.btn.toggle.on{background:#3fbf5a;box-shadow:0 4px 0 #2a8a43}
+.tabs{display:flex;gap:6px;margin-bottom:10px}
+.tab{flex:1;border:none;border-radius:12px;padding:9px 0;font:900 14px system-ui,Arial,sans-serif;background:#3a3d4a;color:#c8cad6;cursor:pointer}
+.tab.on{background:#ffcf3a;color:#3a2a00}
+.rows{display:flex;flex-direction:column;gap:8px;text-align:left}
+.row{display:flex;align-items:center;gap:10px;background:#363847;border-radius:14px;padding:10px 10px 10px 12px}
+.rinfo{flex:1;min-width:0}
+.rinfo b{display:block;font-size:15px}
+.rinfo span{display:block;font-size:12.5px;color:#b8bbca;margin-top:2px}
+.note{font-size:13px;color:#b8bbca!important}
+.how{text-align:left;background:#363847;border-radius:14px;padding:10px 12px;margin-top:8px}
+.how p{font-size:14px}
+.stars{display:flex;justify-content:center;gap:10px;margin:6px 0 10px}
+.rstar .ic{width:58px;height:58px}
+.rstar.on{animation:slam .4s backwards}
+@keyframes slam{from{transform:scale(3) rotate(-30deg);opacity:0}}
+.rgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.rgrid div{background:#363847;border-radius:12px;padding:8px 4px}
+.rgrid b{display:block;font-size:20px}
+.rgrid span{font-size:12px;color:#b8bbca}
+.bonus{margin-top:10px;font-size:18px;font-weight:900}
+/* loading */
+#loading{position:fixed;inset:0;z-index:20;background:radial-gradient(circle at 50% 40%,#ff8a5c,#e8413c 60%,#b32a2a);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;transition:opacity .35s}
+#loading.done{opacity:0;pointer-events:none}
+#loading .logo{font-weight:1000;font-size:clamp(36px,11vmin,70px);line-height:.95;text-align:center;color:#ffcf3a;-webkit-text-stroke:3px #1d1d24;text-shadow:0 7px 0 #1d1d24;transform:rotate(-4deg)}
+#loading .logo small{display:block;color:#fff;font-size:.62em}
+#loading .rac{width:120px;height:120px}
+#loading .barw{width:min(60vw,260px);height:16px;background:rgba(0,0,0,.3);border-radius:10px;overflow:hidden;border:2px solid rgba(255,255,255,.3)}
+#loadBar{height:100%;width:5%;background:#ffcf3a;transition:width .2s}
+#loading .tip{font-weight:800;opacity:.9;font-size:15px;padding:0 20px;text-align:center}
+
+/* ===== reference style (Supermarket Idle) ===== */
+#hud{justify-content:flex-end;padding-right:max(12px,env(safe-area-inset-right));padding-left:70px;gap:10px}
+.pill{background:#2c3e75;color:#fff;border:3px solid #1d2b57;box-shadow:0 3px 0 rgba(0,0,0,.25);font-size:clamp(15px,4.2vmin,20px);min-width:84px;justify-content:space-between;padding:4px 14px 4px 6px}
+#centerTop{top:calc(max(10px,env(safe-area-inset-top)) + 92px)}
+#rushPill{background:linear-gradient(#ffb04a,#f07c12);border:3px solid #fff;box-shadow:0 3px 0 rgba(0,0,0,.25);color:#fff;border-radius:16px}
+#rushPill small{font-size:10px;opacity:.95}
+#rushPill span{text-shadow:0 2px 0 #b8560a}
+#rushPill.warn{background:linear-gradient(#ff6a5c,#d8322a)}
+#chaosWrap{background:#fff;color:#2c3e75;border:3px solid #2c3e75;box-shadow:0 3px 0 rgba(0,0,0,.2)}
+#chaosWrap .bar{background:#e4e8f3;border:2px solid #2c3e75}
+#btnSettings{position:fixed;left:max(10px,env(safe-area-inset-left));top:max(10px,env(safe-area-inset-top));width:44px;height:44px;border-radius:50%;background:#2c3e75;border:3px solid #fff;box-shadow:0 3px 0 rgba(0,0,0,.25)}
+#btnSettings .ic path{fill:#fff}
+#side{top:auto;bottom:calc(max(18px,env(safe-area-inset-bottom)) + 110px);transform:none}
+.sbtn{background:linear-gradient(#a56cf0,#7a3fd0);border:3px solid #fff;box-shadow:0 4px 0 #4e2391;border-radius:18px;width:clamp(60px,15vmin,72px);font-size:10px;letter-spacing:-.01em}
+.sbtn.green{background:linear-gradient(#5fc85a,#3e9a45);box-shadow:0 4px 0 #2a6e30}
+.sbtn.gift{background:linear-gradient(#ffd24a,#f0a012);box-shadow:0 4px 0 #a86a00;color:#7a4a00}
+#hint{background:#fff;color:#2c3e75;border:3px solid #2c3e75;box-shadow:0 3px 0 rgba(0,0,0,.2)}
+.toast{background:#fff;color:#2c3e75;border:3px solid #2c3e75}
+.toast.good{background:#5fc85a;color:#fff;border-color:#fff;text-shadow:0 2px 0 #2a6e30}
+.modalBack{background:rgba(20,24,44,.55)}
+.modal{background:#2c3e75;border:4px solid #1d2b57;border-radius:24px;box-shadow:0 8px 0 rgba(0,0,0,.35);color:#5a3a1a;padding:12px}
+.modal h2{margin:0 0 10px;color:#ffcf3a;-webkit-text-stroke:1.5px #7a4a00;text-shadow:0 3px 0 #7a4a00;text-transform:uppercase}
+.mbody{background:#f6e2b8;border:4px solid #d9b47a;border-radius:18px;padding:10px}
+.modal p{color:#6a4a2a}
+.modal .big{color:#2c3e75}
+.mbtns{margin-top:10px}
+.tabs{gap:6px;margin:-2px 0 10px}
+.tab{background:#3d5394;color:#b9c6ee;border:none;border-radius:12px;padding:10px 0;font-size:15px;text-transform:uppercase}
+.tab.on{background:linear-gradient(#ffb04a,#f07c12);color:#fff;text-shadow:0 2px 0 #b8560a}
+.row{background:#fff2d4;border:3px solid #e8c88e;border-radius:16px;padding:8px 10px}
+.row.locked{background:#d9c7a4;border-color:#c4ad83;opacity:.85}
+.row .lock .ic{width:34px;height:34px}
+.gicon{width:52px;height:52px;background:#fff;border-radius:12px;border:2px solid #e8c88e;flex:none}
+.rinfo b{color:#7a4a1a;font-size:16px}
+.rinfo span{color:#8a6a3a}
+.rinfo em{font-style:normal;color:#2f7fe0;font-weight:900}
+.btn.buy{background:linear-gradient(#7fd85a,#4fae3a);box-shadow:0 4px 0 #2f7a24;border:3px solid #2f7a24;min-width:96px;font-size:17px}
+.btn.buy.gem{background:linear-gradient(#5fc0ff,#2f8fe0);box-shadow:0 4px 0 #1d5fae;border-color:#1d5fae}
+.btn.plain{background:#5d6fa8;box-shadow:0 4px 0 #3d4f88;border:3px solid #3d4f88}
+.btn.toggle{background:#9aa3bf;box-shadow:0 4px 0 #6a7390}
+.btn.toggle.on{background:linear-gradient(#7fd85a,#4fae3a);box-shadow:0 4px 0 #2f7a24}
+.note{color:#8a6a3a!important}
+.how{background:#fff2d4;border:3px solid #e8c88e}
+.rgrid div{background:#fff2d4;border:3px solid #e8c88e}
+.rgrid b{color:#7a4a1a}
+.bonus{color:#7a4a1a}
+.modal.results .mbody{text-align:center}
+/* NEW GOOD UNLOCKED reward */
+.modal.reward{background:transparent;border:none;box-shadow:none}
+.modal.reward .mbody{background:transparent;border:none;text-align:center;cursor:pointer}
+.rtitle{font-weight:1000;font-size:clamp(34px,10vmin,52px);line-height:1;color:#ffcf3a;-webkit-text-stroke:2px #8a4a00;text-shadow:0 5px 0 #8a4a00;margin-bottom:10px}
+.rbox{position:relative;width:200px;height:200px;margin:0 auto}
+.rbox img{position:absolute;left:36px;top:36px;width:128px;height:128px;animation:popIn .5s cubic-bezier(.3,1.6,.6,1)}
+.rays{position:absolute;inset:0;border-radius:50%;background:repeating-conic-gradient(rgba(255,255,255,.35) 0 10deg,transparent 10deg 30deg);animation:spin 6s linear infinite;-webkit-mask:radial-gradient(circle,#000 40%,transparent 70%);mask:radial-gradient(circle,#000 40%,transparent 70%)}
+@keyframes spin{to{transform:rotate(360deg)}}
+.rname{font-weight:900;font-size:24px;color:#fff;margin-top:4px}
+.rgem{font-weight:900;font-size:22px;color:#fff;margin-top:6px}
+.rgem .ic{width:26px;height:26px}
+.rtap{margin-top:16px;color:#fff;opacity:.85;font-weight:800;animation:pulse 1.2s infinite}
+/* floating world text */
+#fx{position:fixed;inset:0;pointer-events:none;z-index:4;overflow:hidden}
+.ftext{position:absolute;left:0;top:0;font-weight:1000;font-size:clamp(16px,4.6vmin,24px);color:#fff;-webkit-text-stroke:1.5px #1d6b2e;text-shadow:0 3px 0 #1d6b2e;white-space:nowrap;will-change:transform}
+.ftext.cash{color:#9dff7a}
+.ftext.big{font-size:clamp(22px,6.5vmin,34px);color:#ffe066;-webkit-text-stroke-color:#8a5a00;text-shadow:0 3px 0 #8a5a00}
+.ftext.angry{color:#ff6a5c;-webkit-text-stroke-color:#7a1a12;text-shadow:0 3px 0 #7a1a12}
+.ftext.open{color:#ffe066;font-size:clamp(24px,7vmin,38px);-webkit-text-stroke-color:#7a3f14;text-shadow:0 4px 0 #7a3f14}
+
+/* ===== v5 UI ===== */
+#hud{justify-content:flex-end}
+.hudcol{display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+.hudrow{display:flex;gap:10px}
+#lvl{display:flex;align-items:center;gap:8px;background:#2c3e75;border:3px solid #1d2b57;border-radius:999px;padding:3px 10px 3px 12px;color:#fff;font-weight:900;font-size:13px;box-shadow:0 3px 0 rgba(0,0,0,.25)}
+#lvl .lbar{width:110px;height:10px;background:#1d2b57;border-radius:6px;overflow:hidden}
+#lvlFill{height:100%;width:0;background:linear-gradient(90deg,#ffcf3a,#ff8a2e);transition:width .4s}
+#boostPill{background:#8a5a3a;border-color:#5a3a1a;font-size:15px;min-width:0;padding:3px 12px}
+#zoom{position:fixed;left:max(10px,env(safe-area-inset-left));bottom:calc(max(20px,env(safe-area-inset-bottom)) + 90px);display:flex;flex-direction:column;gap:8px;z-index:5}
+#zoom button{width:46px;height:46px;border-radius:14px;border:3px solid #fff;background:#2c3e75;color:#fff;font:900 26px/1 system-ui,Arial,sans-serif;box-shadow:0 3px 0 rgba(0,0,0,.3);cursor:pointer}
+#zoom button:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(0,0,0,.3)}
+#holdRing{position:fixed;left:0;top:0;z-index:6;pointer-events:none;display:flex;flex-direction:column;align-items:center;gap:4px}
+#holdRing .ring{width:58px;height:58px;border-radius:50%;background:conic-gradient(#5fc85a var(--p,0deg),rgba(255,255,255,.55) 0);-webkit-mask:radial-gradient(circle,transparent 52%,#000 54%);mask:radial-gradient(circle,transparent 52%,#000 54%);filter:drop-shadow(0 2px 2px rgba(0,0,0,.3))}
+#holdRing span{background:#2c3e75;color:#fff;font-weight:900;font-size:12px;padding:3px 9px;border-radius:999px;border:2px solid #fff;white-space:nowrap}
+#edgeArrow{position:fixed;left:0;top:0;width:44px;height:44px;z-index:6;pointer-events:none;filter:drop-shadow(0 2px 2px rgba(0,0,0,.35));animation:edgePulse 1s infinite}
+@keyframes edgePulse{50%{opacity:.6}}
+.modal{position:relative}
+.closeX{position:absolute;right:10px;top:8px;width:40px;height:40px;border-radius:50%;border:3px solid #fff;background:#e8332a;color:#fff;font:900 26px/1 system-ui,Arial,sans-serif;box-shadow:0 3px 0 #a3201a;cursor:pointer;z-index:2}
+.modal h2{padding-right:44px}
+.sub{margin:0 0 10px;color:#8a6a3a!important;font-weight:700}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.card{background:#fff2d4;border:3px solid #e8c88e;border-radius:16px;padding:8px;display:flex;flex-direction:column;align-items:center;text-align:center;gap:3px}
+.card.locked{background:#d9c7a4;border-color:#c4ad83;opacity:.85}
+.card b{color:#7a4a1a;font-size:15px}
+.card span{color:#8a6a3a;font-size:12px;min-height:30px}
+.card em{font-style:normal;color:#2f7fe0;font-weight:900}
+.card .btn{width:100%;margin-top:2px}
+.cicon{width:60px;height:60px;background:#fff;border-radius:14px;border:2px solid #e8c88e;display:flex;align-items:center;justify-content:center}
+.cicon img{width:52px;height:52px}
+.cicon .ic{width:34px;height:34px}
+.cicon.sm{width:44px;height:44px;flex:none;background:#2f7fe0;border-color:#2459b8}
+.emo{font-size:34px;line-height:1}
+.pips{display:flex;gap:3px;margin-top:5px}
+.pips i{width:12px;height:7px;border-radius:3px;background:#e2cfa6}
+.pips i.on{background:#5fc85a}
+.modal.panel{width:min(94vw,460px)}
+.row.test{background:#ffe1dc;border-color:#f0a59a}
+img.pic{display:inline-block;object-fit:contain;pointer-events:none;-webkit-user-drag:none}
+.pill img.pic{width:30px;height:30px;margin:-6px 0 -6px -6px;filter:drop-shadow(0 2px 0 rgba(0,0,0,.25))}
+body.painted #btnSettings{background:transparent;border:none;box-shadow:none}
+body.painted #btnSettings img.pic{width:48px;height:48px}
+body.painted #zoom button{background:transparent;border:none;box-shadow:none;padding:0}
+body.painted #zoom button img.pic{width:50px;height:50px;filter:drop-shadow(0 3px 0 rgba(0,0,0,.3))}
+.sbtn img.pic{width:40px;height:40px}
+#skillBtn img.pic{width:40px!important;height:40px!important}
+.cicon img.pic,.cicon img{width:52px;height:52px}
+.cicon.sm img.pic{width:40px;height:40px}
+.rstar img.pic{width:64px;height:64px}
+.modal .big img.pic{width:84px;height:84px}
+.btn img.pic{width:1.4em;height:1.4em;vertical-align:-0.35em}
+.sub:has(img.pic){display:flex;align-items:center;gap:8px;text-align:left}
+.sub img.pic{width:44px;height:44px;flex:none}
+.emo img.pic{width:52px;height:52px}
+</style>
+</head>
+<body>
+<div id="loading">
+  <svg class="rac" viewBox="0 0 120 120" aria-hidden="true">
+    <ellipse cx="60" cy="72" rx="40" ry="36" fill="#8c8f9c"/>
+    <path d="M28 40 L22 14 L46 30Z M92 40 L98 14 L74 30Z" fill="#5d6070"/>
+    <ellipse cx="60" cy="62" rx="44" ry="13" fill="#1d1d24"/>
+    <circle cx="44" cy="62" r="8" fill="#fff"/><circle cx="76" cy="62" r="8" fill="#fff"/>
+    <circle cx="45" cy="63" r="4" fill="#1d1d24"/><circle cx="75" cy="63" r="4" fill="#1d1d24"/>
+    <ellipse cx="60" cy="84" rx="16" ry="11" fill="#fff"/><circle cx="60" cy="79" r="5" fill="#1d1d24"/>
+    <path d="M36 30 L60 6 L84 30Z" fill="#fff"/><rect x="36" y="27" width="48" height="6" fill="#e8413c"/>
+  </svg>
+  <div class="logo">DOORBUSTER<small>MART</small></div>
+  <div class="barw"><div id="loadBar"></div></div>
+  <div class="tip">Tip: keep stands full before the Rush!</div>
+</div>
+
+<canvas id="game"></canvas>
+
+<div id="hud">
+  <div class="hudcol">
+    <div class="hudrow">
+      <div class="pill" id="gemPill"><svg viewBox="0 0 24 24" class="ic"><path d="M6 3h12l4 6-10 12L2 9z" fill="#3fb6ff"/><path d="M2 9h20L12 21z" fill="#1f8fe0"/><path d="M6 3l2 6h8l2-6z" fill="#8fd8ff"/></svg><span id="gemVal">0</span></div>
+      <div class="pill" id="cashPill"><svg viewBox="0 0 24 24" class="ic"><rect x="1" y="5" width="22" height="14" rx="3" fill="#6cc84a"/><rect x="3" y="7" width="18" height="10" rx="2" fill="#4fae3a"/><circle cx="12" cy="12" r="3.2" fill="#b8f09a"/></svg><span id="cashVal">0</span></div>
+    </div>
+    <div id="lvl"><span id="lvlNum">Lv 1</span><div class="lbar"><div id="lvlFill"></div></div></div>
+    <div class="pill hidden" id="boostPill">&#9749; <span id="boostVal">90s</span></div>
+  </div>
+</div>
+<div id="centerTop">
+  <div id="rushPill"><small>RUSH IN</small><span id="rushTime">2:00</span></div>
+  <div id="chaosWrap" class="hidden">CROWD ANGER &middot; <span id="chaosTime">50s</span><div class="bar"><div id="chaosFill"></div></div></div>
+</div>
+<div id="side">
+  <button class="sbtn gift hidden" id="giftBtn" aria-label="Free gift"><svg viewBox="0 0 24 24" class="ic"><rect x="3" y="9" width="18" height="12" rx="2" fill="#e8413c"/><rect x="2" y="7" width="20" height="4" rx="1.5" fill="#ff6b5e"/><rect x="10.5" y="7" width="3" height="14" fill="#ffcf3a"/><path d="M12 7C10 3 6 3 7 6s5 1 5 1zm0 0c2-4 6-4 5-1s-5 1-5 1z" fill="#ffcf3a"/></svg>Gift</button>
+</div>
+<div id="zoom"><button id="zoomIn" aria-label="Zoom in">+</button><button id="zoomOut" aria-label="Zoom out">&minus;</button></div>
+<div id="holdRing" class="hidden"><div class="ring"></div><span>GET GOODS</span></div>
+<div id="edgeArrow" class="hidden"><svg viewBox="0 0 40 40"><path d="M6 8l28 12L6 32l7-12z" fill="#5fc85a" stroke="#fff" stroke-width="3" stroke-linejoin="round"/></svg></div>
+<button class="sbtn" id="btnSettings" aria-label="Settings"><svg viewBox="0 0 24 24" class="ic"><path fill="#fff" d="M19.4 13a7.8 7.8 0 000-2l2.1-1.6-2-3.5-2.5 1a7.6 7.6 0 00-1.7-1L15 3.3h-4l-.4 2.6a7.6 7.6 0 00-1.7 1l-2.5-1-2 3.5L6.6 11a7.8 7.8 0 000 2l-2.1 1.6 2 3.5 2.5-1a7.6 7.6 0 001.7 1l.4 2.6h4l.4-2.6a7.6 7.6 0 001.7-1l2.5 1 2-3.5zM13 15.5a3.5 3.5 0 110-7 3.5 3.5 0 010 7z" transform="translate(-1 0)"/></svg></button>
+<button id="skillBtn" class="hidden" aria-label="SALE skill"><div class="in"><svg viewBox="0 0 24 24" class="ic" style="width:28px;height:28px"><path d="M3 10v4h3l9 5V5L6 10z" fill="#fff"/><path d="M17 9a4 4 0 010 6" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round"/></svg>SALE!</div></button>
+<button id="doubleBtn" class="btn ad hidden"><svg viewBox="0 0 24 24" class="ic sm"><rect x="1" y="4" width="22" height="16" rx="4" fill="#fff"/><path d="M10 8.5v7l6-3.5z" fill="#e8413c"/></svg> Double Rush: 2x shoppers</button>
+<div id="hint" class="hidden"></div>
+<div id="toasts"></div>
+<div id="bigBanner" class="bigBanner"></div>
+<div id="fx"></div>
+<div id="flash"></div>
+<div id="vignette"></div>
+<div id="joy"><div id="joyKnob"></div></div>
+<div id="modals"></div>
+<script src="game.js"></script>
+</body>
+</html>
